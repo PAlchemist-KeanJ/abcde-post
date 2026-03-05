@@ -1,3 +1,4 @@
+
 <!DOCTYPE html><html lang="en"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -376,6 +377,19 @@
       transition: background 0.15s; border: 1px solid rgba(155,109,255,0.2);
     }
     .zoom-btn:hover { background: rgba(70,35,130,0.9); }
+    /* Zoomable image preview */
+    .img-zoom-wrap {
+      position: relative; overflow: hidden; border-radius: 12px;
+      background: #1a0a2e; touch-action: pan-x pan-y;
+    }
+    .img-zoom-wrap .zoom-inner {
+      transition: transform 0.2s ease; transform-origin: center center;
+      display: flex; align-items: center; justify-content: center; min-height: 200px;
+    }
+    .img-zoom-wrap img, .img-zoom-wrap .tpl-svg-preview { max-width: 100%; display: block; }
+    .img-zoom-controls {
+      position: absolute; bottom: 8px; right: 8px; display: flex; gap: 4px; z-index: 10;
+    }
     .ed-action-btn {
       display: flex; align-items: center; justify-content: center;
       width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid rgba(155,109,255,0.15);
@@ -414,6 +428,17 @@
     .sticker-tab .sticker-tab-label { font-size: 9px; letter-spacing: 0.3px; text-transform: uppercase; white-space: nowrap; }
     .sticker-tab:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.7); }
     .sticker-tab.active { border-color: var(--accent); background: rgba(92,224,216,0.12); color: var(--accent); box-shadow: 0 0 8px rgba(92,224,216,0.15); }
+    .tpl-idea-chip {
+      padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.6); transition: all 0.2s; white-space: nowrap;
+    }
+    .tpl-idea-chip:hover { border-color: rgba(92,224,216,0.4); color: #5ce0d8; background: rgba(92,224,216,0.08); }
+    .tpl-svg-preview {
+      background: #fff; border-radius: 12px; overflow: hidden; position: relative;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.3); margin: 0 auto; max-width: 100%;
+    }
+    .tpl-svg-preview svg { width: 100%; height: auto; display: block; }
     .ed-export-btn {
       background: linear-gradient(135deg, #5ce0d8, #7b8aff); color: #0f0a1e; font-weight: 700;
       border: none; padding: 12px 20px; border-radius: 12px; font-size: 14px;
@@ -642,6 +667,10 @@
           <i class="fas fa-bolt text-purple-400"></i>
           <span data-i18n="socialImage">AI Post Engine</span>
         </button>
+        <button onclick="showSection('templateStudio')" class="tab-btn flex items-center gap-2 px-5 py-3.5 font-semibold text-sm whitespace-nowrap text-gray-400" data-section="templateStudio">
+          <i class="fas fa-vector-square text-emerald-400"></i>
+          <span data-i18n="templateStudio">AI Template Engine</span>
+        </button>
         <button onclick="showSection('imageEdit')" class="tab-btn flex items-center gap-2 px-5 py-3.5 font-semibold text-sm whitespace-nowrap text-gray-400" data-section="imageEdit">
           <i class="fas fa-pen-ruler text-purple-400"></i>
           <span data-i18n="imageEdit">Post Edit</span>
@@ -730,7 +759,11 @@
               if (botNorm.indexOf('grok') >= 0 || botNorm.indexOf('deepseek') >= 0 ||
                   botNorm.indexOf('claude') >= 0 || botNorm.indexOf('qwen') >= 0) {
                 endpoint = '/api/text';
-                body = { prompt: prompt, maxTokens: 1024 };
+                body = {
+                  prompt: prompt,
+                  maxTokens: parameters.maxTokens || 1024,
+                  systemPrompt: parameters.systemPrompt || undefined
+                };
               }
               /* Background removal */
               else if (botNorm.indexOf('removebackground') >= 0 || botNorm.indexOf('removebg') >= 0) {
@@ -774,7 +807,7 @@
               /* No image — text-to-image generation */
               else {
                 endpoint = '/api/image-generate';
-                body = { prompt: prompt, aspect_ratio: parameters.aspect_ratio || '1:1' };
+                body = { prompt: prompt, aspect_ratio: parameters.aspect_ratio || parameters.aspect || '1:1', quality: 'best' };
               }
 
               return { endpoint: endpoint, body: body };
@@ -1518,7 +1551,7 @@
           btn.classList.toggle('active', isActive);
           btn.classList.toggle('text-gray-400', !isActive);
         });
-        ['explore', 'socialImage', 'imageEdit'].forEach(function(id) {
+        ['explore', 'socialImage', 'templateStudio', 'imageEdit'].forEach(function(id) {
           var el = document.getElementById(id + 'Section');
           if (el) { el.classList.toggle('hidden', id !== section); }
         });
@@ -1659,9 +1692,18 @@
             <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
               <i class="fas fa-image text-white text-sm"></i>
             </div>
-            <div>
+            <div class="flex-1">
               <h2 class="text-lg font-bold dark:text-white" data-i18n="socialImage">AI Post Engine</h2>
-              <p class="text-xs text-gray-400" data-i18n="socialImageDesc">Powered by Nano-Banana-Pro</p>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <span class="text-xs text-gray-400">Model:</span>
+                <select id="postModelSelect" onchange="onPostModelChange()" class="text-xs bg-transparent border border-purple-700/30 text-cyan-300 rounded-lg px-2 py-0.5 cursor-pointer" style="font-size:16px;max-width:180px;">
+                  <option value="Nano-Banana-Pro" selected="">Nano-Banana-Pro ⚡</option>
+                  <option value="Nano-Banana">Nano-Banana (Fast)</option>
+                  <option value="GPT-Image-1">GPT-Image-1 (HD)</option>
+                  <option value="Imagen-4-Ultra">Imagen-4-Ultra ✨</option>
+                  <option value="Flux-2-Turbo">Flux-2-Turbo (Fast)</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -1968,6 +2010,112 @@
       <!-- ==================== VIDEO EDITING SECTION ==================== -->
 
       <!-- ==================== IMAGE EDITING SECTION ==================== -->
+      <!-- ============================================================
+           AI TEMPLATE ENGINE — SVG Generation
+           ============================================================ -->
+      <section id="templateStudioSection" class="hidden fade-in">
+        <div class="glass-card rounded-2xl p-5 lg:p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+              <i class="fas fa-vector-square text-white text-sm"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold dark:text-white" data-i18n="templateStudio">AI Template Engine</h2>
+              <p class="text-xs text-gray-400" data-i18n="templateStudioDesc">AI-generated editable SVG templates</p>
+            </div>
+          </div>
+
+          <!-- Description Input -->
+          <div class="space-y-4">
+            <div>
+              <label class="text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2 block" data-i18n="tplDescribe">Describe your template</label>
+              <textarea id="tplDescription" rows="3" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400 transition" style="font-size:16px;" placeholder="e.g. Sushi restaurant grand opening, 20% off all rolls, modern Japanese aesthetic with cherry blossoms"></textarea>
+            </div>
+
+            <!-- Quick category hints -->
+            <div>
+              <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 block">Quick ideas</label>
+              <div class="flex flex-wrap gap-1.5" id="tplQuickIdeas">
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">🍕 Restaurant Promo</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">🛍️ Flash Sale</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">🎉 Event Invite</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">💼 Business Card</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">📱 App Launch</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">☕ Café Menu</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">🏋️ Fitness Class</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">🌿 Wellness Retreat</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">🎵 Concert Poster</button>
+                <button class="tpl-idea-chip" onclick="setTplIdea(this)">📸 Photography Portfolio</button>
+              </div>
+            </div>
+
+            <!-- Aspect Ratio -->
+            <div>
+              <label class="text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2 block" data-i18n="aspectRatio">Aspect Ratio</label>
+              <div class="flex flex-wrap gap-2" id="tplAspectRow">
+                <button class="aspect-pill active" onclick="setTplAspect(this,'1:1')" data-ratio="1:1">1:1</button>
+                <button class="aspect-pill" onclick="setTplAspect(this,'4:5')" data-ratio="4:5">4:5</button>
+                <button class="aspect-pill" onclick="setTplAspect(this,'9:16')" data-ratio="9:16">9:16</button>
+                <button class="aspect-pill" onclick="setTplAspect(this,'16:9')" data-ratio="16:9">16:9</button>
+                <button class="aspect-pill" onclick="setTplAspect(this,'A4')" data-ratio="A4">A4</button>
+                <button class="aspect-pill" onclick="setTplAspect(this,'A5')" data-ratio="A5">A5</button>
+                <button class="aspect-pill" onclick="setTplAspect(this,'custom')" data-ratio="custom">Custom</button>
+              </div>
+              <!-- Custom size inputs (hidden by default) -->
+              <div id="tplCustomSize" class="hidden mt-3 flex items-center gap-2 flex-wrap">
+                <input type="number" id="tplCustomW" value="1080" min="100" max="10000" oninput="tplUpdateSizeHint()" class="w-20 px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white text-sm text-center" style="font-size:16px;">
+                <span class="text-gray-400 text-xs">×</span>
+                <input type="number" id="tplCustomH" value="1080" min="100" max="10000" oninput="tplUpdateSizeHint()" class="w-20 px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white text-sm text-center" style="font-size:16px;">
+                <select id="tplCustomUnit" onchange="tplConvertUnit()" class="px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white text-sm" style="font-size:16px;">
+                  <option value="px" selected="">px</option>
+                  <option value="mm">mm</option>
+                </select>
+                <span class="text-gray-500 text-xs" id="tplSizeHint">1080 × 1080 px</span>
+              </div>
+            </div>
+
+            <!-- Style -->
+            <div>
+              <label class="text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2 block">Style</label>
+              <div class="flex flex-wrap gap-2">
+                <button class="aspect-pill active" onclick="setTplStyle(this,'modern')" data-style="modern">🎨 Modern</button>
+                <button class="aspect-pill" onclick="setTplStyle(this,'minimal')" data-style="minimal">⬜ Minimal</button>
+                <button class="aspect-pill" onclick="setTplStyle(this,'bold')" data-style="bold">🔥 Bold</button>
+                <button class="aspect-pill" onclick="setTplStyle(this,'elegant')" data-style="elegant">✨ Elegant</button>
+                <button class="aspect-pill" onclick="setTplStyle(this,'playful')" data-style="playful">🎪 Playful</button>
+                <button class="aspect-pill" onclick="setTplStyle(this,'retro')" data-style="retro">📻 Retro</button>
+              </div>
+            </div>
+
+            <!-- Generate Button -->
+            <button id="tplGenBtn" onclick="generateSvgTemplate()" class="w-full happi-btn font-bold py-3.5 rounded-xl mt-2 text-base">
+              <i class="fas fa-wand-magic-sparkles mr-2"></i><span data-i18n="tplGenerate">Generate Template</span>
+            </button>
+          </div>
+
+          <!-- Results Area -->
+          <div id="tplResults" class="hidden mt-6">
+            <div id="tplPreviewArea" class="relative">
+              <!-- SVG preview renders here -->
+            </div>
+            <div id="tplActions" class="hidden mt-4 flex flex-wrap gap-2">
+              <button onclick="sendSvgToArtRoom()" class="flex-1 bg-emerald-500 text-white font-semibold py-2.5 px-4 rounded-lg text-sm hover:bg-emerald-600 transition">
+                <i class="fas fa-palette mr-1.5"></i>Edit in Art Room
+              </button>
+              <button onclick="generateSvgTemplate()" class="flex-1 border border-cyan-400 text-cyan-300 font-medium py-2.5 px-4 rounded-lg text-sm hover:bg-cyan-400 hover:text-white transition">
+                <i class="fas fa-redo mr-1.5"></i><span data-i18n="regenerate">Regenerate</span>
+              </button>
+              <button onclick="exportSvgAsPng()" class="flex-1 border border-purple-400 text-purple-300 font-medium py-2.5 px-4 rounded-lg text-sm hover:bg-purple-500 hover:text-white transition">
+                <i class="fas fa-download mr-1.5"></i>PNG
+              </button>
+              <button onclick="downloadSvgFile()" class="flex-1 border border-emerald-400 text-emerald-300 font-medium py-2.5 px-4 rounded-lg text-sm hover:bg-emerald-500 hover:text-white transition">
+                <i class="fas fa-code mr-1.5"></i>SVG
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="imageEditSection" class="hidden fade-in">
         <div class="glass-card rounded-2xl p-5 lg:p-6">
           <div class="flex items-center gap-3 mb-1">
@@ -2338,6 +2486,12 @@
         edFrameCustom: "Or describe a custom frame style...",
         edEnhancing: "AI is enhancing your media...",
         edGeneratingFrame: "AI is generating your frame...",
+        templateStudio: "AI Template Engine", templateStudioDesc: "AI-generated editable SVG templates",
+        tplDescribe: "Describe your template", tplGenerate: "Generate Template",
+        tplGenerating: "Generating SVG...", tplCreating: "Creating your template...",
+        tplDesigning: "AI is designing your template...", tplExtractFail: "Could not extract SVG from response.",
+        tplTrySimpler: "Try again with a simpler description.",
+        tplEditArtRoom: "Edit in Art Room",
       },
       "zh-TW": {
         brandStudio: "品牌工作室", socialImage: "AI 貼文引擎", socialReel: "短影音",
@@ -2375,6 +2529,11 @@
         edDetect: "偵測", edAddManual: "新增", edAddText: "新增文字",
         edApplyCrop: "套用裁剪", edEnhanceNow: "增強", edGenFrame: "生成相框",
         edEnhancing: "AI 正在增強您的媒體...", edGeneratingFrame: "AI 正在生成相框...",
+        templateStudio: "AI 模板引擎", templateStudioDesc: "AI 生成可編輯 SVG 模板",
+        tplDescribe: "描述您的模板", tplGenerate: "生成模板",
+        tplGenerating: "正在生成 SVG...", tplCreating: "正在建立您的模板...",
+        tplDesigning: "AI 正在設計您的模板...", tplExtractFail: "無法從回應中提取 SVG。",
+        tplTrySimpler: "請嘗試更簡單的描述。", tplEditArtRoom: "在畫室中編輯",
       },
       "zh-CN": {
         brandStudio: "品牌工作室", socialImage: "AI 帖子引擎", socialReel: "短视频",
@@ -2411,6 +2570,11 @@
         edDetect: "检测", edAddManual: "添加", edAddText: "添加文字",
         edApplyCrop: "应用裁剪", edEnhanceNow: "增强", edGenFrame: "生成相框",
         edEnhancing: "AI 正在增强您的媒体...", edGeneratingFrame: "AI 正在生成相框...",
+        templateStudio: "AI 模板引擎", templateStudioDesc: "AI 生成可编辑 SVG 模板",
+        tplDescribe: "描述您的模板", tplGenerate: "生成模板",
+        tplGenerating: "正在生成 SVG...", tplCreating: "正在创建您的模板...",
+        tplDesigning: "AI 正在设计您的模板...", tplExtractFail: "无法从响应中提取 SVG。",
+        tplTrySimpler: "请尝试更简单的描述。", tplEditArtRoom: "在画室中编辑",
       },
       ja: {
         brandStudio: "ブランドスタジオ", socialImage: "AI投稿エンジン", socialReel: "リール",
@@ -2453,7 +2617,12 @@
         edFrameCustom: "カスタムフレームスタイルを入力...",
         edEnhancing: "AIがメディアを補正中...",
         edGeneratingFrame: "AIがフレームを生成中...", edExporting: "書き出し中...",
-        edExportImage: "画像を書き出し", edFilter: "フィルター", edAiGenerate: "AIで生成"
+        edExportImage: "画像を書き出し", edFilter: "フィルター", edAiGenerate: "AIで生成",
+        templateStudio: "AI テンプレートエンジン", templateStudioDesc: "AI生成の編集可能なSVGテンプレート",
+        tplDescribe: "テンプレートを説明", tplGenerate: "テンプレート生成",
+        tplGenerating: "SVG生成中...", tplCreating: "テンプレートを作成中...",
+        tplDesigning: "AIがテンプレートをデザイン中...", tplExtractFail: "レスポンスからSVGを抽出できませんでした。",
+        tplTrySimpler: "もっと簡単な説明で再試行してください。", tplEditArtRoom: "アートルームで編集"
       },
       ko: {
         brandStudio: "브랜드 스튜디오", socialImage: "AI 포스트 엔진", socialReel: "릴스",
@@ -2496,7 +2665,12 @@
         edFrameCustom: "커스텀 프레임 스타일 입력...",
         edEnhancing: "AI가 미디어를 보정 중...",
         edGeneratingFrame: "AI가 프레임 생성 중...", edExporting: "내보내는 중...",
-        edExportImage: "이미지 내보내기", edFilter: "필터", edAiGenerate: "AI로 생성"
+        edExportImage: "이미지 내보내기", edFilter: "필터", edAiGenerate: "AI로 생성",
+        templateStudio: "AI 템플릿 엔진", templateStudioDesc: "AI 생성 편집 가능한 SVG 템플릿",
+        tplDescribe: "템플릿 설명", tplGenerate: "템플릿 생성",
+        tplGenerating: "SVG 생성 중...", tplCreating: "템플릿을 만드는 중...",
+        tplDesigning: "AI가 템플릿을 디자인하는 중...", tplExtractFail: "응답에서 SVG를 추출할 수 없습니다.",
+        tplTrySimpler: "더 간단한 설명으로 다시 시도하세요.", tplEditArtRoom: "아트룸에서 편집"
       },
       th: {
         brandStudio: "สตูดิโอแบรนด์", socialImage: "AI โพสต์เอ็นจิ้น", socialReel: "รีล",
@@ -2539,7 +2713,12 @@
         edFrameCustom: "ป้อนสไตล์กรอบแบบกำหนดเอง...",
         edEnhancing: "AI กำลังปรับปรุงสื่อของคุณ...",
         edGeneratingFrame: "AI กำลังสร้างกรอบ...", edExporting: "กำลังส่งออก...",
-        edExportImage: "ส่งออกภาพ", edFilter: "ฟิลเตอร์", edAiGenerate: "สร้างด้วย AI"
+        edExportImage: "ส่งออกภาพ", edFilter: "ฟิลเตอร์", edAiGenerate: "สร้างด้วย AI",
+        templateStudio: "AI เทมเพลตเอนจิน", templateStudioDesc: "เทมเพลต SVG ที่แก้ไขได้จาก AI",
+        tplDescribe: "อธิบายเทมเพลตของคุณ", tplGenerate: "สร้างเทมเพลต",
+        tplGenerating: "กำลังสร้าง SVG...", tplCreating: "กำลังสร้างเทมเพลตของคุณ...",
+        tplDesigning: "AI กำลังออกแบบเทมเพลตของคุณ...", tplExtractFail: "ไม่สามารถดึง SVG จากการตอบกลับ",
+        tplTrySimpler: "ลองอีกครั้งด้วยคำอธิบายที่ง่ายกว่า", tplEditArtRoom: "แก้ไขในห้องศิลป์"
       },
       id: {
         brandStudio: "Studio Merek", socialImage: "AI Post Engine", socialReel: "Reel",
@@ -2582,7 +2761,12 @@
         edFrameCustom: "Masukkan gaya bingkai kustom...",
         edEnhancing: "AI sedang meningkatkan media Anda...",
         edGeneratingFrame: "AI sedang membuat bingkai...", edExporting: "Mengekspor...",
-        edExportImage: "Ekspor Gambar", edFilter: "Filter", edAiGenerate: "Buat dengan AI"
+        edExportImage: "Ekspor Gambar", edFilter: "Filter", edAiGenerate: "Buat dengan AI",
+        templateStudio: "AI Template Engine", templateStudioDesc: "Template SVG yang dapat diedit dari AI",
+        tplDescribe: "Jelaskan template Anda", tplGenerate: "Buat Template",
+        tplGenerating: "Membuat SVG...", tplCreating: "Membuat template Anda...",
+        tplDesigning: "AI sedang mendesain template Anda...", tplExtractFail: "Tidak dapat mengekstrak SVG dari respons.",
+        tplTrySimpler: "Coba lagi dengan deskripsi yang lebih sederhana.", tplEditArtRoom: "Edit di Art Room"
       }
     };
 
@@ -2906,9 +3090,45 @@
     }
 
     /* ======================================================================
-       SOCIAL IMAGE — GENERATE (single + carousel)
+       SOCIAL IMAGE — MODEL SELECTOR + GENERATE (single + carousel)
        ====================================================================== */
     var carouselState = null; // tracks carousel generation progress
+
+    var postModelParams = {
+      'Nano-Banana-Pro': { aspect_key: 'aspect_ratio', extra: { image_only: true } },
+      'Nano-Banana':     { aspect_key: 'aspect_ratio', extra: { image_only: true } },
+      'GPT-Image-1':     { aspect_key: 'aspect', extra: { quality: 'high' } },
+      'Imagen-4-Ultra':  { aspect_key: 'aspect_ratio', extra: {} },
+      'Flux-2-Turbo':    { aspect_key: 'aspect', extra: {} }
+    };
+
+    function getSelectedPostModel() {
+      var sel = document.getElementById('postModelSelect');
+      return sel ? sel.value : 'Nano-Banana-Pro';
+    }
+
+    function getPostModelParams(aspectRatio) {
+      var model = getSelectedPostModel();
+      var cfg = postModelParams[model] || postModelParams['Nano-Banana-Pro'];
+      var params = {};
+      params[cfg.aspect_key] = aspectRatio;
+      for (var k in cfg.extra) { params[k] = cfg.extra[k]; }
+      return params;
+    }
+
+    function onPostModelChange() {
+      var model = getSelectedPostModel();
+      var hint = document.getElementById('postModelHint');
+      if (!hint) { return; }
+      var hints = {
+        'Nano-Banana-Pro': 'Best for text-on-image designs',
+        'Nano-Banana': 'Faster, good for simple designs',
+        'GPT-Image-1': 'High detail, premium quality',
+        'Imagen-4-Ultra': 'Excellent prompt adherence',
+        'Flux-2-Turbo': 'Fast and cost-effective'
+      };
+      hint.textContent = hints[model] || '';
+    }
 
     async function generateSocialImage() {
       var message = document.getElementById('socialMessage').value.trim();
@@ -2974,13 +3194,14 @@
           handler: 'social-single-handler',
           stream: false,
           openChat: false,
-          parameters: { aspect_ratio: aspectRatio, image_only: true }
+          parameters: getPostModelParams(aspectRatio)
         };
         if (socialImageFiles.length > 0) {
           opts.attachments = socialImageFiles.map(function(img) { return img.file; });
         }
 
-        await window.Poe.sendUserMessage('@Nano-Banana-Pro ' + prompt, opts);
+        var postModel = getSelectedPostModel();
+        await window.Poe.sendUserMessage('@' + postModel + ' ' + prompt, opts);
       } catch (err) {
         if (myGen !== activeGenId) { return; }
         clearGenTimers(myGen);
@@ -3020,7 +3241,7 @@
       document.getElementById('socialImageResultsGrid').innerHTML =
         '<div class="glass-card rounded-xl overflow-hidden fade-in">' +
           (imageUrl ?
-            '<img src="' + imageUrl + '" class="w-full object-contain" style="background:#5a3a9a;">' :
+            makeZoomablePreview('<img src="' + imageUrl + '" class="w-full object-contain" style="background:#5a3a9a;">', 'zp-single-' + designId) :
             '<div class="w-full bg-gradient-to-br from-purple-900/40 to-purple-800/40 flex items-center justify-center p-6" style="min-height:200px;">' +
               '<p class="text-center text-gray-900">' + (textFallback || '') + '</p></div>') +
           '<div class="p-4 space-y-3">' +
@@ -3199,11 +3420,11 @@
             handlerContext: { slideIndex: slideIdx },
             stream: false,
             openChat: false,
-            parameters: { aspect_ratio: aspectRatio, image_only: true }
+            parameters: getPostModelParams(aspectRatio)
           };
           if (attachments) { opts.attachments = attachments; }
 
-          window.Poe.sendUserMessage('@Nano-Banana-Pro ' + slidePrompt, opts).catch(function() {
+          window.Poe.sendUserMessage('@' + getSelectedPostModel() + ' ' + slidePrompt, opts).catch(function() {
             if (carouselState && carouselState.slides[slideIdx]) {
               carouselState.slides[slideIdx].status = 'error';
               completedCount++;
@@ -3241,14 +3462,14 @@
           handler: 'carousel-handler',
           stream: false,
           openChat: false,
-          parameters: { aspect_ratio: aspectRatio, image_only: true }
+          parameters: getPostModelParams(aspectRatio)
         };
         if (socialImageFiles.length > 0) {
           opts.attachments = socialImageFiles.map(function(img) { return img.file; });
         }
 
         var repeatPrefix = slideCount > 1 ? '/repeat ' + slideCount + ' ' : '';
-        window.Poe.sendUserMessage(repeatPrefix + '@Nano-Banana-Pro ' + prompt, opts);
+        window.Poe.sendUserMessage(repeatPrefix + '@' + getSelectedPostModel() + ' ' + prompt, opts);
       } catch (err) {
         btn.disabled = false;
         btn.innerHTML = t('generatePost');
@@ -3404,17 +3625,17 @@
       if (!mainArea) { return; }
 
       mainArea.innerHTML =
-        '<img src="' + slide.url + '" class="w-full object-contain carousel-slide-img" style="max-height:480px;">' +
-        '<button class="carousel-nav-btn absolute left-3 top-1/2 -translate-y-1/2" onclick="carouselPrev()" ' + (prevDisabled ? 'disabled' : '') + '>' +
+        makeZoomablePreview('<img src="' + slide.url + '" class="w-full object-contain carousel-slide-img" style="max-height:480px;">', 'zp-carousel') +
+        '<button class="carousel-nav-btn absolute left-3 top-1/2 -translate-y-1/2" onclick="carouselPrev()" style="z-index:20;" ' + (prevDisabled ? 'disabled' : '') + '>' +
           '<i class="fas fa-chevron-left"></i>' +
         '</button>' +
-        '<button class="carousel-nav-btn absolute right-3 top-1/2 -translate-y-1/2" onclick="carouselNext()" ' + (nextDisabled ? 'disabled' : '') + '>' +
+        '<button class="carousel-nav-btn absolute right-3 top-1/2 -translate-y-1/2" onclick="carouselNext()" style="z-index:20;" ' + (nextDisabled ? 'disabled' : '') + '>' +
           '<i class="fas fa-chevron-right"></i>' +
         '</button>' +
-        '<div class="absolute top-3 right-3 bg-black/50 text-white text-xs px-2.5 py-1 rounded-full font-medium">' +
+        '<div class="absolute top-3 right-3 bg-black/50 text-white text-xs px-2.5 py-1 rounded-full font-medium" style="z-index:20;">' +
           (currentReadyIdx + 1) + ' / ' + readySlides.length +
         '</div>' +
-        '<div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">' +
+        '<div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5" style="z-index:20;">' +
           readySlides.map(function(si) {
             return '<div class="carousel-dot ' + (si === idx ? 'active' : '') + '" onclick="goToCarouselSlide(' + si + ')"></div>';
           }).join('') +
@@ -3929,234 +4150,5 @@
         var skp = params.stroke || defaultFxParams.stroke;
         html += '<div class="mt-2 p-2 rounded-lg bg-purple-900/20 dark:bg-purple-900/30 space-y-2">' +
           '<span class="text-[10px] font-semibold text-gray-500 dark:text-gray-400"><i class="fas fa-border-all mr-1"></i>Stroke</span>' +
-          '<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400 w-12">Color</span>' +
-            '<input type="color" value="' + (skp.color || '#000000') + '" class="w-7 h-7 rounded border-0 cursor-pointer" onchange="updateFxProp(\'' + prefix + '\',\'stroke\',\'color\',this.value)"></div>' +
-          '<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400 w-12">Width</span>' +
-            '<input type="range" min="1" max="10" value="' + (skp.width || 2) + '" class="flex-1 accent-cyan-400" oninput="updateFxProp(\'' + prefix + '\',\'stroke\',\'width\',this.value)"></div>' +
-        '</div>';
-      }
-      if (fx.glow) {
-        var gp = params.glow || defaultFxParams.glow;
-        html += '<div class="mt-2 p-2 rounded-lg bg-purple-900/20 dark:bg-purple-900/30 space-y-2">' +
-          '<span class="text-[10px] font-semibold text-gray-500 dark:text-gray-400"><i class="fas fa-lightbulb mr-1"></i>Glow</span>' +
-          '<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400 w-12">Color</span>' +
-            '<input type="color" value="' + (gp.color || '#5ce0d8') + '" class="w-7 h-7 rounded border-0 cursor-pointer" onchange="updateFxProp(\'' + prefix + '\',\'glow\',\'color\',this.value)"></div>' +
-          '<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400 w-12">Intensity</span>' +
-            '<input type="range" min="5" max="60" value="' + (gp.blur || 20) + '" class="flex-1 accent-cyan-400" oninput="updateFxProp(\'' + prefix + '\',\'glow\',\'blur\',this.value)"></div>' +
-        '</div>';
-      }
-      container.innerHTML = html;
-    }
-
-    function updateFxProp(prefix, fxName, prop, val) {
-      var fc = getFC(prefix);
-      if (!fc) { return; }
-      var obj = fc.getActiveObject();
-      if (!obj || !obj._fxParams || !obj._fxParams[fxName]) { return; }
-      var p = obj._fxParams[fxName];
-      if (fxName === 'shadow') {
-        if (prop === 'color') { p.color = val; }
-        else if (prop === 'blur') { p.blur = parseInt(val); }
-        else if (prop === 'offset') { p.offsetX = parseInt(val); p.offsetY = parseInt(val); }
-      } else if (fxName === 'stroke') {
-        if (prop === 'color') { p.color = val; }
-        else if (prop === 'width') { p.width = parseInt(val); }
-      } else if (fxName === 'glow') {
-        if (prop === 'color') { p.color = val; }
-        else if (prop === 'blur') { p.blur = parseInt(val); }
-      }
-      applyStackedEffects(prefix, obj);
-    }
-
-    function setTextFillType(prefix, type) {
-      var fc = getFC(prefix);
-      if (!fc) { return; }
-      var obj = fc.getActiveObject();
-      if (!obj || (obj.type !== 'i-text' && obj.type !== 'text')) { return; }
-      document.querySelectorAll('#' + prefix + 'PanelText .effect-pill[data-fill]').forEach(function(p) {
-        p.classList.toggle('active', p.getAttribute('data-fill') === type);
-      });
-      var gradCtrl = document.getElementById(prefix + 'GradientControls');
-      if (type === 'solid') {
-        obj.set('fill', document.getElementById(prefix + 'TextColor').value);
-        if (gradCtrl) { gradCtrl.classList.add('hidden'); }
-      } else {
-        if (gradCtrl) { gradCtrl.classList.remove('hidden'); }
-        applyTextGradient(prefix);
-      }
-      fc.renderAll();
-    }
-
-    function applyTextGradient(prefix) {
-      var fc = getFC(prefix);
-      if (!fc) { return; }
-      var obj = fc.getActiveObject();
-      if (!obj || (obj.type !== 'i-text' && obj.type !== 'text')) { return; }
-      var c1 = document.getElementById(prefix + 'GradColor1').value;
-      var c2 = document.getElementById(prefix + 'GradColor2').value;
-      // Update preview bar
-      var prev = document.getElementById(prefix + 'GradPreview');
-      if (prev) { prev.style.background = 'linear-gradient(90deg,' + c1 + ',' + c2 + ')'; }
-      obj.set('fill', new fabric.Gradient({
-        type: 'linear',
-        coords: { x1: 0, y1: 0, x2: obj.width, y2: 0 },
-        colorStops: [
-          { offset: 0, color: c1 },
-          { offset: 1, color: c2 }
-        ]
-      }));
-      fc.renderAll();
-    }
-
-    function deleteSelectedObj(prefix) {
-      var fc = getFC(prefix);
-      if (!fc) { return; }
-      var obj = fc.getActiveObject();
-      if (obj) { fc.remove(obj); fc.renderAll(); }
-    }
-
-    function addSticker(prefix, emoji) {
-      var fc = getFC(prefix);
-      if (!fc) { return; }
-      var text = new fabric.Text(emoji, {
-        left: fc.width / 2 - 30,
-        top: fc.height / 2 - 30,
-        fontSize: 60,
-        editable: false
-      });
-      fc.add(text);
-      fc.setActiveObject(text);
-      fc.renderAll();
-    }
-
-    function insertEditorImage(prefix, event) {
-      var fc = getFC(prefix);
-      if (!fc) { return; }
-      var file = event.target.files[0];
-      if (!file) { return; }
-      var reader = new FileReader();
-      reader.onload = function(e) {
-        fabric.Image.fromURL(e.target.result, function(img) {
-          var scale = Math.min((fc.width * 0.5) / img.width, (fc.height * 0.5) / img.height, 1);
-          img.set({ left: fc.width / 4, top: fc.height / 4, scaleX: scale, scaleY: scale });
-          fc.add(img);
-          fc.setActiveObject(img);
-          fc.renderAll();
-        });
-      };
-      reader.readAsDataURL(file);
-      event.target.value = '';
-    }
-
-    function moveOverlayLayer(prefix, direction) {
-      var fc = getFC(prefix);
-      if (!fc) { return; }
-      var obj = fc.getActiveObject();
-      if (!obj) {
-        showToast('Select an overlay object first');
-        return;
-      }
-      if (direction === 'front') {
-        fc.bringToFront(obj);
-      } else {
-        fc.sendToBack(obj);
-        // Keep background image behind everything if it exists
-        if (fc.backgroundImage) {
-          fc.sendToBack(fc.backgroundImage);
-        }
-      }
-      fc.renderAll();
-    }
-
-    function addOverlayToCanvas(imgUrl) {
-      var fc = imgState.fc;
-      if (!fc) { return; }
-      fabric.Image.fromURL(imgUrl, function(img) {
-        var scale = Math.min((fc.width * 0.5) / img.width, (fc.height * 0.5) / img.height, 1);
-        img.set({ left: fc.width / 4, top: fc.height / 4, scaleX: scale, scaleY: scale });
-        fc.add(img);
-        fc.setActiveObject(img);
-        fc.renderAll();
-      }, { crossOrigin: 'anonymous' });
-    }
-
-    function removeOverlayBg(imgUrl, btn, status) {
-      // Fetch the image as a File and send to remove-background bot
-      status.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Removing background...';
-      fetch(imgUrl).then(function(res) { return res.blob(); }).then(function(blob) {
-        var file = new File([blob], 'overlay.png', { type: 'image/png' });
-        window.Poe.registerHandler('remove-bg-handler', function(result) {
-          var msg = result.responses[0];
-          if (msg.status === 'error') {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-sparkles mr-1"></i>Generate Overlay Image';
-            status.classList.add('hidden');
-            showToast('Background removal failed: ' + (msg.statusText || 'Unknown error'));
-          } else if (msg.status === 'complete') {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-sparkles mr-1"></i>Generate Overlay Image';
-            status.classList.add('hidden');
-            if (msg.attachments && msg.attachments.length > 0) {
-              addOverlayToCanvas(msg.attachments[0].url);
-            } else {
-              // Fallback: use original image
-              addOverlayToCanvas(imgUrl);
-              showToast('Could not remove background, using original image');
-            }
-          }
-        });
-        window.Poe.sendUserMessage('@remove-background remove bg', {
-          handler: 'remove-bg-handler',
-          stream: false,
-          openChat: false,
-          attachments: [file],
-          parameters: {}
-        }).catch(function(err) {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-sparkles mr-1"></i>Generate Overlay Image';
-          status.classList.add('hidden');
-          showToast('Error: ' + err);
-        });
-      }).catch(function() {
-        // Fallback: use original image
-        addOverlayToCanvas(imgUrl);
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sparkles mr-1"></i>Generate Overlay Image';
-        status.classList.add('hidden');
-      });
-    }
-
-    var overlayGenId = 0;
-    function generateOverlayImage() {
-      var fc = imgState.fc;
-      if (!fc) { showToast('Load a background image first'); return; }
-      var prompt = document.getElementById('imgOverlayAiPrompt').value.trim();
-      if (!prompt) { showToast('Describe the overlay image you want'); return; }
-      var btn = document.getElementById('imgOverlayAiBtn');
-      var status = document.getElementById('imgOverlayAiStatus');
-      var wantTransparent = document.getElementById('imgOverlayTransparentBg').checked;
-      var myGen = ++overlayGenId;
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Generating...';
-      status.classList.remove('hidden');
-      status.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Generating image\u2026' +
-        '<br><button class="gen-stop-btn" style="margin-top:6px;" onclick="cancelOverlayGen()"><i class="fas fa-stop"></i> Stop</button>';
-      var slowTimer = setTimeout(function() {
-        if (myGen !== overlayGenId) { return; }
-        var p = document.createElement('p'); p.className = 'gen-timeout-msg';
-        p.innerHTML = '<i class="fas fa-clock"></i> Taking longer\u2026';
-        status.appendChild(p);
-      }, GEN_SLOW_MS);
-      var failTimer = setTimeout(function() {
-        if (myGen !== overlayGenId) { return; }
-        cancelOverlayGen('Generation timed out. Please try again.');
-      }, GEN_TIMEOUT_MS);
-      var resetBtn = function() { btn.disabled = false; btn.innerHTML = '<i class="fas fa-sparkles mr-1"></i>Generate Overlay Image'; status.classList.add('hidden'); clearTimeout(slowTimer); clearTimeout(failTimer); };
-      window.cancelOverlayGen = function(msg) {
-        overlayGenId++; clearTimeout(slowTimer); clearTimeout(failTimer);
-        resetBtn();
-        showToast(msg || 'Generation stopped.');
-      };
-
-      window.Poe.registerHandler('overlay-gen-handler', functio...
+    ...
 </script></body></html>
